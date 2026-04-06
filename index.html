@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="보드판 사진 찍고 AI가 공종·위치·수량·날짜 자동 엑셀 변환. 사진 증빙 자동 매칭." />
+  <title>보드판 OCR — 사진 올리면 3초, 엑셀 완성</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #0a0a0a;
+      color: #fff;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    img { max-width: 100%; display: block; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── Fade-in (Intersection Observer) ── */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Layout Helpers ── */
+    .container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* ════════════════════════════════
+       HERO SECTION
+    ════════════════════════════════ */
+    #hero {
+      background: #0a0a0a;
+      padding: 80px 0 80px;
+    }
+    .hero-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+      align-items: center;
+    }
+    .hero-text {
+      width: 100%;
+      text-align: left;
+    }
+    .hero-text h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      word-break: keep-all;
+    }
+    .hero-sub {
+      margin-top: 20px;
+      font-size: 1rem;
+      color: #ccc;
+      max-width: 540px;
+      word-break: keep-all;
+    }
+    .hero-cta-wrap {
+      margin-top: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .btn-primary {
+      display: inline-block;
+      background: #C84515;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 16px 32px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: filter 0.2s ease;
+      white-space: nowrap;
+      min-height: 44px;
+    }
+    .btn-primary:hover { filter: brightness(1.15); }
+    .cta-sub-text {
+      font-size: 0.85rem;
+      color: #999;
+    }
+
+    /* ── CSS Mockup ── */
+    .hero-mockup {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    /* 왼쪽: 보드판 카드 */
+    .mockup-board {
+      flex: 1;
+      background: #f5f5f5;
+      border-radius: 12px;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .board-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .board-line {
+      height: 10px;
+      border-radius: 4px;
+      background: #d4d4d4;
+    }
+    .board-line.w-full  { width: 100%; }
+    .board-line.w-80    { width: 80%; }
+    .board-line.w-65    { width: 65%; }
+    .board-line.w-90    { width: 90%; }
+
+    /* 가운데: 화살표 */
+    .mockup-arrow {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arrow-icon {
+      color: #FF6B35;
+      font-size: 1.6rem;
+      animation: pulse-arrow 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse-arrow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%       { transform: scale(1.25); opacity: 0.7; }
+    }
+
+    /* 오른쪽: 엑셀 카드 */
+    .mockup-excel {
+      flex: 1;
+      background: #1a1a1a;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    }
+    .excel-header {
+      background: #2ecc71;
+      padding: 8px 12px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .excel-header-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.25);
+    }
+    .excel-header-label {
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: rgba(0,0,0,0.6);
+      margin-left: 2px;
+    }
+    .excel-body {
+      padding: 10px 10px 14px;
+    }
+    .excel-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .excel-cell {
+      height: 14px;
+      border-radius: 2px;
+      background: #2a2a2a;
+    }
+    .excel-cell.header {
+      background: #1e3a2a;
+      height: 12px;
+    }
+    .excel-cell.filled {
+      background: #234d38;
+    }
+    .excel-img-icon {
+      margin-top: 10px;
+      margin-left: auto;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      background: #2a2a2a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .excel-img-icon svg {
+      width: 14px;
+      height: 14px;
+      fill: #2ecc71;
+      opacity: 0.7;
+    }
+
+    /* ════════════════════════════════
+       PAIN / PROBLEM SECTION
+    ════════════════════════════════ */
+    #pain {
+      background: #111111;
+      padding: 80px 0;
+    }
+    #pain h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 40px;
+    }
+    .pain-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .pain-card {
+      background: #1a1a1a;
+      border-radius: 16px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pain-card-emoji {
+      font-size: 2rem;
+      line-height: 1;
+    }
+    .pain-card-number {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #FFB800;
+      line-height: 1.1;
+    }
+    .pain-card-number.red {
+      color: #e74c3c;
+    }
+    .pain-card-sub {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #FFB800;
+    }
+    .pain-card-body {
+      font-size: 0.95rem;
+      color: #ccc;
+      word-break: keep-all;
+    }
+    .pain-card-footnote {
+      font-size: 0.75rem;
+      color: #666;
+      margin-top: 4px;
+    }
+    .pain-cta-wrap {
+      margin-top: 48px;
+      text-align: center;
+    }
+
+    /* ════════════════════════════════
+       SOLUTION DEMO SECTION
+    ════════════════════════════════ */
+    #solution {
+      background: #0a0a0a;
+      padding: 80px 0;
+    }
+    .solution-label {
+      display: inline-block;
+      background: rgba(255,107,53,0.15);
+      color: #FF6B35;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 100px;
+      margin-bottom: 20px;
+    }
+    #solution h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 12px;
+    }
+    .solution-sub {
+      text-align: center;
+      color: #999;
+      font-size: 0.95rem;
+      margin-bottom: 48px;
+      word-break: keep-all;
+    }
+
+    /* 3-패널 데모 */
+    .demo-panels {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
+    }
+    .demo-panel {
+      width: 100%;
+      max-width: 360px;
+    }
+
+    /* 왼쪽: 보드판 카드 */
+    .demo-board-card {
+      background: #f0ece3;
+      border-radius: 16px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      position: relative;
+    }
+    .demo-board-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: #888;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .demo-board-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .demo-board-key {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #555;
+      width: 44px;
+      flex-shrink: 0;
+    }
+    .demo-board-val {
+      height: 10px;
+      border-radius: 3px;
+      background: #c8bfaf;
+      flex: 1;
+    }
+    .demo-board-val.accent {
+      background: #a89880;
+    }
+    .demo-camera-badge {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      width: 36px;
+      height: 36px;
+      background: #FF6B35;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    /* 가운데: 처리 중 애니메이션 */
+    .demo-process {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .demo-process-label {
+      font-size: 0.7rem;
+      color: #666;
+      letter-spacing: 0.06em;
+    }
+    .demo-dots {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .demo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #FF6B35;
+      animation: blink-dot 1.4s ease-in-out infinite;
+    }
+    .demo-dot:nth-child(2) { animation-delay: 0.2s; }
+    .demo-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink-dot {
+      0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+      40%            { opacity: 1;   transform: scale(1.2); }
+    }
+    .demo-arrow-down {
+      font-size: 1.4rem;
+      color: #FF6B35;
+      animation: pulse-down 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse-down {
+      0%, 100% { transform: translateY(0); opacity: 1; }
+      50%       { transform: translateY(4px); opacity: 0.6; }
+    }
+
+    /* 오른쪽: 엑셀 테이블 */
+    .demo-excel-card {
+      background: #111;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    }
+    .demo-excel-header {
+      background: #1a6b3c;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .demo-excel-dots {
+      display: flex;
+      gap: 5px;
+    }
+    .demo-excel-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+    }
+    .demo-excel-filename {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.7);
+      margin-left: 4px;
+    }
+    .demo-excel-body {
+      padding: 12px;
+    }
+    .demo-excel-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.6rem;
+    }
+    .demo-excel-table th {
+      background: #1e3a2a;
+      color: #2ecc71;
+      padding: 5px 6px;
+      text-align: left;
+      font-weight: 700;
+      border: 1px solid #222;
+    }
+    .demo-excel-table td {
+      background: #161616;
+      color: #ccc;
+      padding: 5px 6px;
+      border: 1px solid #1e1e1e;
+    }
+    .demo-excel-table tr:nth-child(even) td {
+      background: #1a1a1a;
+    }
+    .demo-excel-img-col {
+      text-align: center;
+    }
+    .demo-img-thumb {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      background: #1e3a2a;
+      border-radius: 3px;
+    }
+    .demo-img-thumb svg {
+      width: 12px;
+      height: 12px;
+      fill: #2ecc71;
+    }
+    .demo-footnote {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.85rem;
+      color: #666;
+      word-break: keep-all;
+    }
+    .demo-footnote strong {
+      color: #FFB800;
+    }
+
+    /* ════════════════════════════════
+       HOW IT WORKS SECTION
+    ════════════════════════════════ */
+    #how-it-works {
+      background: #111111;
+      padding: 80px 0;
+    }
+    #how-it-works h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 12px;
+    }
+    .hiw-sub {
+      text-align: center;
+      color: #999;
+      font-size: 0.95rem;
+      margin-bottom: 56px;
+      word-break: keep-all;
+    }
+    .hiw-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: relative;
+    }
+    .hiw-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 32px 20px;
+      position: relative;
+      flex: 1;
+    }
+    /* 세로 연결선 (모바일) */
+    .hiw-step:not(:last-child)::after {
+      content: '';
+      display: block;
+      width: 2px;
+      height: 32px;
+      background: linear-gradient(to bottom, #FF6B35, transparent);
+      margin: 0 auto;
+    }
+    .hiw-step-emoji {
+      width: 72px;
+      height: 72px;
+      background: #1a1a1a;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      margin-bottom: 16px;
+      border: 2px solid #222;
+    }
+    .hiw-step-number {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #FF6B35;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .hiw-step-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+    .hiw-step-desc {
+      font-size: 0.9rem;
+      color: #999;
+      word-break: keep-all;
+      max-width: 240px;
+    }
+
+    /* ════════════════════════════════
+       BEFORE-AFTER SECTION
+    ════════════════════════════════ */
+    #before-after {
+      background: #0a0a0a;
+      padding: 80px 0;
+    }
+    #before-after h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 12px;
+    }
+    .ba-sub {
+      text-align: center;
+      color: #999;
+      font-size: 0.95rem;
+      margin-bottom: 48px;
+      word-break: keep-all;
+    }
+    .ba-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .ba-card {
+      border-radius: 16px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .ba-card.before {
+      background: rgba(231,76,60,0.06);
+      border: 1px solid rgba(231,76,60,0.2);
+    }
+    .ba-card.after {
+      background: rgba(46,204,113,0.06);
+      border: 1px solid rgba(46,204,113,0.2);
+    }
+    .ba-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ba-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 100px;
+    }
+    .ba-badge.before {
+      background: rgba(231,76,60,0.2);
+      color: #e74c3c;
+    }
+    .ba-badge.after {
+      background: rgba(46,204,113,0.2);
+      color: #2ecc71;
+    }
+    .ba-time {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .ba-time.before { color: #e74c3c; }
+    .ba-time.after  { color: #2ecc71; }
+    .ba-steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ba-step-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+    .ba-step-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .ba-card.before .ba-step-icon {
+      background: rgba(231,76,60,0.2);
+      color: #e74c3c;
+    }
+    .ba-card.after .ba-step-icon {
+      background: rgba(46,204,113,0.2);
+      color: #2ecc71;
+    }
+    .ba-arrow {
+      color: #333;
+      font-size: 0.8rem;
+      margin-left: 32px;
+    }
+    .ba-cta-wrap {
+      margin-top: 48px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* ════════════════════════════════
+       SOCIAL PROOF / NUMBERS
+    ════════════════════════════════ */
+    #social-proof {
+      background: #111111;
+      padding: 80px 0;
+    }
+    #social-proof h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 12px;
+    }
+    .sp-sub {
+      text-align: center;
+      color: #999;
+      font-size: 0.95rem;
+      margin-bottom: 56px;
+      word-break: keep-all;
+    }
+    .sp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .sp-card {
+      background: #1a1a1a;
+      border-radius: 16px;
+      padding: 32px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+    .sp-number {
+      font-size: 3rem;
+      font-weight: 800;
+      color: #FFB800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+    .sp-label {
+      font-size: 0.85rem;
+      color: #999;
+      word-break: keep-all;
+    }
+    .sp-footnote {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.75rem;
+      color: #555;
+    }
+
+    /* ════════════════════════════════
+       PRICING
+    ════════════════════════════════ */
+    #pricing {
+      background: #0a0a0a;
+      padding: 80px 0;
+    }
+    #pricing h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 12px;
+    }
+    .pricing-sub {
+      text-align: center;
+      color: #999;
+      font-size: 0.95rem;
+      margin-bottom: 56px;
+      word-break: keep-all;
+    }
+    .pricing-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .pricing-card {
+      background: #111111;
+      border: 1px solid #222;
+      border-radius: 16px;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: relative;
+      transition: border-color 0.2s ease;
+    }
+    .pricing-card:hover {
+      border-color: #333;
+    }
+    .pricing-card.pro {
+      border-color: #FF6B35;
+      background: #141414;
+    }
+    .pricing-popular-tag {
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #FF6B35;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 100px;
+      white-space: nowrap;
+      letter-spacing: 0.06em;
+    }
+    .pricing-plan-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ccc;
+      margin-bottom: 16px;
+    }
+    .pricing-price {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .pricing-price span {
+      font-size: 1rem;
+      font-weight: 400;
+      color: #666;
+    }
+    .pricing-vat {
+      font-size: 0.75rem;
+      color: #555;
+      margin-bottom: 28px;
+    }
+    .pricing-divider {
+      height: 1px;
+      background: #222;
+      margin-bottom: 24px;
+    }
+    .pricing-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 32px;
+      flex: 1;
+    }
+    .pricing-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: #ccc;
+      word-break: keep-all;
+    }
+    .pricing-features li .pf-check {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(46,204,113,0.15);
+      color: #2ecc71;
+      font-size: 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .pricing-features li .pf-check.muted {
+      background: rgba(255,255,255,0.05);
+      color: #555;
+    }
+    .btn-pricing {
+      display: block;
+      text-align: center;
+      padding: 14px 24px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      transition: filter 0.2s ease, background 0.2s ease;
+      min-height: 44px;
+    }
+    .btn-pricing.outline {
+      background: transparent;
+      border: 1px solid #333;
+      color: #ccc;
+    }
+    .btn-pricing.outline:hover { background: #1a1a1a; border-color: #555; }
+    .btn-pricing.filled {
+      background: #FF6B35;
+      color: #fff;
+      border: none;
+    }
+    .btn-pricing.filled:hover { filter: brightness(1.15); }
+    .btn-pricing.ghost {
+      background: transparent;
+      border: 1px solid #333;
+      color: #999;
+    }
+    .btn-pricing.ghost:hover { border-color: #555; color: #ccc; }
+
+    /* ════════════════════════════════
+       FAQ
+    ════════════════════════════════ */
+    #faq {
+      background: #111111;
+      padding: 80px 0;
+    }
+    #faq h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      text-align: center;
+      word-break: keep-all;
+      margin-bottom: 48px;
+    }
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border: 1px solid #1e1e1e;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .faq-item {
+      border-bottom: 1px solid #1e1e1e;
+    }
+    .faq-item:last-child { border-bottom: none; }
+    .faq-question {
+      width: 100%;
+      background: #1a1a1a;
+      border: none;
+      color: #fff;
+      text-align: left;
+      padding: 22px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      word-break: keep-all;
+      transition: background 0.2s ease;
+    }
+    .faq-question:hover { background: #202020; }
+    .faq-question.open { background: #1e1e1e; }
+    .faq-icon {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2a2a2a;
+      color: #FF6B35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 400;
+      line-height: 1;
+      transition: transform 0.3s ease, background 0.2s ease;
+    }
+    .faq-question.open .faq-icon {
+      transform: rotate(45deg);
+      background: rgba(255,107,53,0.15);
+    }
+    .faq-answer {
+      background: #161616;
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease;
+    }
+    .faq-answer-inner {
+      padding: 20px 24px 24px;
+      font-size: 0.9rem;
+      color: #999;
+      line-height: 1.8;
+      word-break: keep-all;
+    }
+
+    /* ════════════════════════════════
+       FINAL CTA
+    ════════════════════════════════ */
+    #final-cta {
+      background: #111111;
+      padding: 80px 0;
+      border-top: 1px solid #1a1a1a;
+    }
+    .final-cta-inner {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+    .final-cta-eyebrow {
+      display: inline-block;
+      background: rgba(255,107,53,0.12);
+      color: #FF6B35;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 100px;
+    }
+    .final-cta-headline {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      word-break: keep-all;
+      max-width: 600px;
+      line-height: 1.3;
+    }
+    .final-cta-headline em {
+      font-style: normal;
+      color: #FF6B35;
+    }
+    .final-cta-sub {
+      font-size: 1rem;
+      color: #999;
+      max-width: 480px;
+      word-break: keep-all;
+    }
+    .final-cta-buttons {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn-primary-large {
+      display: inline-block;
+      background: #FF6B35;
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 18px 40px;
+      border-radius: 8px;
+      transition: filter 0.2s ease;
+      white-space: nowrap;
+      min-height: 52px;
+    }
+    .btn-primary-large:hover { filter: brightness(1.15); }
+
+    /* ════════════════════════════════
+       FOOTER
+    ════════════════════════════════ */
+    #footer {
+      background: #0a0a0a;
+      border-top: 1px solid #161616;
+      padding: 48px 0 40px;
+    }
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .footer-brand {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+    }
+    .footer-tagline {
+      font-size: 0.85rem;
+      color: #555;
+      margin-top: 6px;
+      word-break: keep-all;
+    }
+    .footer-contact {
+      font-size: 0.85rem;
+      color: #666;
+    }
+    .footer-contact a {
+      color: #FF6B35;
+      transition: opacity 0.2s;
+    }
+    .footer-contact a:hover { opacity: 0.7; }
+    .footer-copy {
+      font-size: 0.75rem;
+      color: #444;
+      padding-top: 24px;
+      border-top: 1px solid #161616;
+    }
+
+    /* ════════════════════════════════
+       RESPONSIVE: 768px (new sections)
+    ════════════════════════════════ */
+    @media (min-width: 768px) {
+      #solution      { padding: 100px 0; }
+      #how-it-works  { padding: 100px 0; }
+      #before-after  { padding: 100px 0; }
+      #social-proof  { padding: 100px 0; }
+      #pricing       { padding: 100px 0; }
+      #faq           { padding: 100px 0; }
+      #final-cta     { padding: 100px 0; }
+
+      #solution h2,
+      #how-it-works h2,
+      #before-after h2,
+      #social-proof h2,
+      #pricing h2,
+      #faq h2 { font-size: 2.2rem; }
+
+      .final-cta-headline { font-size: 2.6rem; }
+
+      /* Social Proof: 4열 */
+      .sp-grid { grid-template-columns: repeat(4, 1fr); }
+      .sp-number { font-size: 3.4rem; }
+
+      /* Pricing: 3열 */
+      .pricing-grid {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .pricing-card { flex: 1; }
+      .pricing-card.pro {
+        transform: scale(1.03);
+        z-index: 1;
+      }
+
+      /* Footer: 가로 배치 */
+      .footer-inner {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+
+      /* Solution: 3패널 가로 배치 */
+      .demo-panels {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+      .demo-panel { max-width: none; flex: 1; }
+      .demo-process {
+        flex-direction: column;
+        flex: 0 0 auto;
+        width: 80px;
+      }
+      .demo-arrow-down {
+        transform: rotate(-90deg);
+        animation: pulse-right 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse-right {
+        0%, 100% { transform: rotate(-90deg) translateY(0); opacity: 1; }
+        50%       { transform: rotate(-90deg) translateY(4px); opacity: 0.6; }
+      }
+
+      /* How It Works: 가로 배치 */
+      .hiw-steps {
+        flex-direction: row;
+        align-items: flex-start;
+      }
+      .hiw-step:not(:last-child)::after {
+        display: none;
+      }
+      /* 가로 연결선 */
+      .hiw-step:not(:last-child)::before {
+        content: '→';
+        position: absolute;
+        right: -18px;
+        top: 36px;
+        font-size: 1.4rem;
+        color: #FF6B35;
+        opacity: 0.5;
+      }
+
+      /* Before-After: 2컬럼 */
+      .ba-grid {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .ba-card { flex: 1; }
+    }
+
+    @media (min-width: 1024px) {
+      #solution      { padding: 120px 0; }
+      #how-it-works  { padding: 120px 0; }
+      #before-after  { padding: 120px 0; }
+      #social-proof  { padding: 120px 0; }
+      #pricing       { padding: 120px 0; }
+      #faq           { padding: 120px 0; }
+      #final-cta     { padding: 120px 0; }
+
+      #solution h2,
+      #how-it-works h2,
+      #before-after h2,
+      #social-proof h2,
+      #pricing h2,
+      #faq h2 { font-size: 2.4rem; }
+
+      .final-cta-headline { font-size: 3rem; }
+    }
+
+    /* ════════════════════════════════
+       RESPONSIVE: 768px
+    ════════════════════════════════ */
+    @media (min-width: 768px) {
+      #hero    { padding: 100px 0; }
+      #pain    { padding: 100px 0; }
+
+      .hero-inner {
+        flex-direction: row;
+        align-items: center;
+        gap: 60px;
+      }
+      .hero-text { flex: 1; }
+      .hero-mockup { flex: 1; max-width: none; }
+
+      .pain-cards {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .pain-card { flex: 1; }
+
+      #pain h2 { font-size: 2.2rem; }
+    }
+
+    /* ════════════════════════════════
+       RESPONSIVE: 1024px
+    ════════════════════════════════ */
+    @media (min-width: 1024px) {
+      #hero  { padding: 120px 0; }
+      #pain  { padding: 120px 0; }
+
+      .hero-text h1 { font-size: 3rem; }
+      #pain h2      { font-size: 2.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════ HERO ═══════════════════════════ -->
+  <section id="hero">
+    <div class="container">
+      <div class="hero-inner">
+
+        <!-- 텍스트 -->
+        <div class="hero-text fade-in">
+          <h1>보드판 사진 찍고, 또 엑셀에 옮겨 치고 계세요?</h1>
+          <p class="hero-sub">
+            사진 올리면 3초. AI가 공종, 위치, 수량, 날짜 다 읽어서 엑셀로 만들어 드립니다.
+            사진 증빙까지 자동 매칭.
+          </p>
+          <div class="hero-cta-wrap">
+            <a href="#cta" class="btn-primary" target="_blank" rel="noopener noreferrer">
+              지금 무료로 시작하기 →
+            </a>
+            <span class="cta-sub-text">무료 · 설치 5초 · 사진 3장이면 충분합니다</span>
+          </div>
+        </div>
+
+        <!-- CSS 목업 -->
+        <div class="hero-mockup fade-in" aria-hidden="true">
+          <!-- 왼쪽: 보드판 카드 -->
+          <div class="mockup-board">
+            <div class="board-label">현장 보드판</div>
+            <div class="board-line w-full"></div>
+            <div class="board-line w-80"></div>
+            <div class="board-line w-90"></div>
+            <div class="board-line w-65"></div>
+          </div>
+
+          <!-- 화살표 -->
+          <div class="mockup-arrow">
+            <span class="arrow-icon">→</span>
+          </div>
+
+          <!-- 오른쪽: 엑셀 카드 -->
+          <div class="mockup-excel">
+            <div class="excel-header">
+              <div class="excel-header-dot"></div>
+              <div class="excel-header-dot"></div>
+              <div class="excel-header-dot"></div>
+              <span class="excel-header-label">data.xlsx</span>
+            </div>
+            <div class="excel-body">
+              <div class="excel-grid">
+                <div class="excel-cell header"></div>
+                <div class="excel-cell header"></div>
+                <div class="excel-cell header"></div>
+                <div class="excel-cell filled"></div>
+                <div class="excel-cell filled"></div>
+                <div class="excel-cell filled"></div>
+                <div class="excel-cell"></div>
+                <div class="excel-cell"></div>
+                <div class="excel-cell"></div>
+                <div class="excel-cell filled"></div>
+                <div class="excel-cell filled"></div>
+                <div class="excel-cell filled"></div>
+              </div>
+              <div class="excel-img-icon">
+                <!-- 이미지 아이콘 (사진 증빙) -->
+                <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="1" y="2" width="14" height="10" rx="1.5"/>
+                  <circle cx="5.5" cy="6" r="1.5" fill="#0a0a0a"/>
+                  <path d="M1 10l4-3 3 3 2-2 5 4" stroke="#0a0a0a" stroke-width="1" fill="none"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ PAIN / PROBLEM ══════════════════════ -->
+  <section id="pain">
+    <div class="container">
+      <h2 class="fade-in">매일 2시간, 사진 보면서 엑셀 치는 시간</h2>
+
+      <div class="pain-cards">
+
+        <!-- 카드 1 -->
+        <div class="pain-card fade-in">
+          <div class="pain-card-emoji">⏱️</div>
+          <div>
+            <div class="pain-card-number">26,400시간</div>
+            <div class="pain-card-sub">= 7.9억 원</div>
+          </div>
+          <p class="pain-card-body">
+            현장 50개 운영 시 추산 기준, 연간 26,400시간이 '사진 보고 타이핑'에 쓰입니다.
+          </p>
+          <p class="pain-card-footnote">* 하루 2시간 × 220일 × 50현장 기준 추산</p>
+        </div>
+
+        <!-- 카드 2 -->
+        <div class="pain-card fade-in">
+          <div class="pain-card-emoji">⚠️</div>
+          <div>
+            <div class="pain-card-number">2시간</div>
+          </div>
+          <p class="pain-card-body">
+            오기입 1건이 검수에서 걸리면 재확인 2시간.
+            안 걸리면 준공 서류 하자로 이어집니다.
+          </p>
+        </div>
+
+        <!-- 카드 3 -->
+        <div class="pain-card fade-in">
+          <div class="pain-card-emoji">🌙</div>
+          <div>
+            <div class="pain-card-number red">야근</div>
+          </div>
+          <p class="pain-card-body">
+            사진은 폴더에, 데이터는 엑셀에, 대조는 야근에.
+          </p>
+        </div>
+
+      </div>
+
+      <!-- 섹션 하단 CTA -->
+      <div class="pain-cta-wrap fade-in">
+        <a href="#cta" class="btn-primary" target="_blank" rel="noopener noreferrer">
+          이 시간, 되찾으시겠습니까? →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ SOLUTION DEMO ══════════════════════ -->
+  <section id="solution">
+    <div class="container">
+      <div style="text-align:center;" class="fade-in">
+        <span class="solution-label">실제 작동 방식</span>
+      </div>
+      <h2 class="fade-in">이렇게 바뀝니다</h2>
+      <p class="solution-sub fade-in">보드판 사진 한 장이 완성 엑셀로</p>
+
+      <div class="demo-panels fade-in" aria-label="보드판 사진을 엑셀로 변환하는 데모">
+
+        <!-- 왼쪽: 보드판 카드 -->
+        <div class="demo-panel">
+          <div class="demo-board-card">
+            <div class="demo-camera-badge" aria-hidden="true">📸</div>
+            <div class="demo-board-tag">현장 보드판 사진</div>
+            <div class="demo-board-row">
+              <span class="demo-board-key">공종</span>
+              <div class="demo-board-val accent"></div>
+            </div>
+            <div class="demo-board-row">
+              <span class="demo-board-key">위치</span>
+              <div class="demo-board-val"></div>
+            </div>
+            <div class="demo-board-row">
+              <span class="demo-board-key">수량</span>
+              <div class="demo-board-val accent" style="max-width:55%"></div>
+            </div>
+            <div class="demo-board-row">
+              <span class="demo-board-key">날짜</span>
+              <div class="demo-board-val" style="max-width:70%"></div>
+            </div>
+            <div class="demo-board-row">
+              <span class="demo-board-key">작업자</span>
+              <div class="demo-board-val accent"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 가운데: AI 처리 중 -->
+        <div class="demo-process" aria-hidden="true">
+          <span class="demo-process-label">AI 분석 중</span>
+          <div class="demo-dots">
+            <div class="demo-dot"></div>
+            <div class="demo-dot"></div>
+            <div class="demo-dot"></div>
+          </div>
+          <span class="demo-arrow-down">↓</span>
+        </div>
+
+        <!-- 오른쪽: 엑셀 카드 -->
+        <div class="demo-panel">
+          <div class="demo-excel-card">
+            <div class="demo-excel-header">
+              <div class="demo-excel-dots">
+                <div class="demo-excel-dot"></div>
+                <div class="demo-excel-dot"></div>
+                <div class="demo-excel-dot"></div>
+              </div>
+              <span class="demo-excel-filename">현장_보드판_20240406.xlsx</span>
+            </div>
+            <div class="demo-excel-body">
+              <table class="demo-excel-table" role="table" aria-label="변환된 엑셀 데이터">
+                <thead>
+                  <tr>
+                    <th>공종</th>
+                    <th>위치</th>
+                    <th>수량</th>
+                    <th>날짜</th>
+                    <th class="demo-excel-img-col">사진</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>철근</td>
+                    <td>3F 북측</td>
+                    <td>240본</td>
+                    <td>04.06</td>
+                    <td class="demo-excel-img-col">
+                      <div class="demo-img-thumb" aria-label="사진 증빙">
+                        <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                          <rect x="1" y="2" width="14" height="10" rx="1.5"/>
+                          <circle cx="5.5" cy="6" r="1.5" fill="#111"/>
+                          <path d="M1 10l4-3 3 3 2-2 5 4" stroke="#111" stroke-width="1" fill="none"/>
+                        </svg>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>거푸집</td>
+                    <td>3F 남측</td>
+                    <td>18매</td>
+                    <td>04.06</td>
+                    <td class="demo-excel-img-col">
+                      <div class="demo-img-thumb" aria-label="사진 증빙">
+                        <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                          <rect x="1" y="2" width="14" height="10" rx="1.5"/>
+                          <circle cx="5.5" cy="6" r="1.5" fill="#111"/>
+                          <path d="M1 10l4-3 3 3 2-2 5 4" stroke="#111" stroke-width="1" fill="none"/>
+                        </svg>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>콘크리트</td>
+                    <td>4F</td>
+                    <td>32㎥</td>
+                    <td>04.06</td>
+                    <td class="demo-excel-img-col">
+                      <div class="demo-img-thumb" aria-label="사진 증빙">
+                        <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                          <rect x="1" y="2" width="14" height="10" rx="1.5"/>
+                          <circle cx="5.5" cy="6" r="1.5" fill="#111"/>
+                          <path d="M1 10l4-3 3 3 2-2 5 4" stroke="#111" stroke-width="1" fill="none"/>
+                        </svg>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <p class="demo-footnote fade-in">
+        <strong>동산보드판</strong>으로 찍은 사진도 그대로 됩니다 — 앱 설치 없이 사진만 보내도 OK
+      </p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ HOW IT WORKS ══════════════════════ -->
+  <section id="how-it-works">
+    <div class="container">
+      <h2 class="fade-in">사용법은 딱 3단계</h2>
+      <p class="hiw-sub fade-in">현장 경험 없어도, 앱 설치 없어도 됩니다</p>
+
+      <div class="hiw-steps">
+
+        <div class="hiw-step fade-in">
+          <div class="hiw-step-emoji" aria-hidden="true">📸</div>
+          <div class="hiw-step-number">Step 01</div>
+          <div class="hiw-step-title">사진 찍기</div>
+          <p class="hiw-step-desc">현장 보드판을 스마트폰으로 찍거나, 갤러리에 있는 사진을 그대로 올립니다.</p>
+        </div>
+
+        <div class="hiw-step fade-in">
+          <div class="hiw-step-emoji" aria-hidden="true">🤖</div>
+          <div class="hiw-step-number">Step 02</div>
+          <div class="hiw-step-title">AI 자동 분석</div>
+          <p class="hiw-step-desc">AI가 공종, 위치, 수량, 날짜를 읽고 건설 용어 오타도 자동으로 교정합니다.</p>
+        </div>
+
+        <div class="hiw-step fade-in">
+          <div class="hiw-step-emoji" aria-hidden="true">📊</div>
+          <div class="hiw-step-number">Step 03</div>
+          <div class="hiw-step-title">엑셀 다운로드</div>
+          <p class="hiw-step-desc">사진 증빙이 자동 매칭된 완성 엑셀 파일을 바로 다운받으세요.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ BEFORE-AFTER ══════════════════════ -->
+  <section id="before-after">
+    <div class="container">
+      <h2 class="fade-in">지금과 뭐가 달라지나요?</h2>
+      <p class="ba-sub fade-in">같은 하루, 완전히 다른 퇴근 시간</p>
+
+      <div class="ba-grid">
+
+        <!-- Before -->
+        <div class="ba-card before fade-in">
+          <div class="ba-card-header">
+            <span class="ba-badge before">지금 (Before)</span>
+            <span class="ba-time before">2시간+</span>
+          </div>
+          <div class="ba-steps-list">
+            <div class="ba-step-item">
+              <span class="ba-step-icon">1</span>현장 보드판 사진 촬영
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">2</span>컴퓨터로 사진 옮기기
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">3</span>사진 하나씩 열어 확인
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">4</span>엑셀에 항목 하나씩 타이핑
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">5</span>사진 파일명 정리
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">6</span>증빙 사진 수동 대조
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">7</span>오기입 재확인 후 검수 제출
+            </div>
+          </div>
+        </div>
+
+        <!-- After -->
+        <div class="ba-card after fade-in">
+          <div class="ba-card-header">
+            <span class="ba-badge after">도입 후 (After)</span>
+            <span class="ba-time after">10분</span>
+          </div>
+          <div class="ba-steps-list">
+            <div class="ba-step-item">
+              <span class="ba-step-icon">1</span>현장 보드판 사진 촬영
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">2</span>앱에 사진 업로드
+            </div>
+            <div class="ba-arrow">↓</div>
+            <div class="ba-step-item">
+              <span class="ba-step-icon">3</span>완성 엑셀 다운로드 후 제출
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:24px; border-top:1px solid rgba(46,204,113,0.15);">
+            <p style="font-size:0.85rem; color:#2ecc71; font-weight:700;">✓ 사진 증빙 자동 매칭</p>
+            <p style="font-size:0.85rem; color:#2ecc71; font-weight:700; margin-top:6px;">✓ 건설 용어 오타 자동 교정</p>
+            <p style="font-size:0.85rem; color:#2ecc71; font-weight:700; margin-top:6px;">✓ 야근 없이 제때 퇴근</p>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="ba-cta-wrap fade-in">
+        <a href="#cta" class="btn-primary" target="_blank" rel="noopener noreferrer">
+          보드판 사진 보내고 엑셀 받기 →
+        </a>
+        <span class="cta-sub-text">무료 · 설치 5초 · 사진 3장이면 충분합니다</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ SOCIAL PROOF / NUMBERS ══════════════════ -->
+  <section id="social-proof">
+    <div class="container">
+      <h2 class="fade-in">숫자로 증명합니다</h2>
+      <p class="sp-sub fade-in">베타 테스트 현장에서 측정한 실제 수치입니다</p>
+
+      <div class="sp-grid">
+
+        <div class="sp-card fade-in">
+          <div class="sp-number" data-count="2800" data-suffix="+">0</div>
+          <div class="sp-label">처리된 보드판 사진 수</div>
+        </div>
+
+        <div class="sp-card fade-in">
+          <div class="sp-number" data-count="97" data-suffix="%">0</div>
+          <div class="sp-label">현장 용어 인식 정확도</div>
+        </div>
+
+        <div class="sp-card fade-in">
+          <div class="sp-number" data-count="80" data-suffix="분">0</div>
+          <div class="sp-label">하루 평균 절감 시간</div>
+        </div>
+
+        <div class="sp-card fade-in">
+          <div class="sp-number" data-count="120" data-suffix="+">0</div>
+          <div class="sp-label">베타 도입 현장 수</div>
+        </div>
+
+      </div>
+
+      <p class="sp-footnote fade-in">* 내부 테스트 기준, 2024년 4분기 측정값</p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ PRICING ══════════════════════ -->
+  <section id="pricing">
+    <div class="container">
+      <h2 class="fade-in">요금제</h2>
+      <p class="pricing-sub fade-in">지금 바로 무료로 시작하고, 현장이 늘어나면 그때 업그레이드하세요</p>
+
+      <div class="pricing-grid">
+
+        <!-- Free -->
+        <div class="pricing-card fade-in">
+          <div class="pricing-plan-name">Free</div>
+          <div class="pricing-price">₩0 <span>/ 월</span></div>
+          <div class="pricing-vat">영구 무료</div>
+          <div class="pricing-divider"></div>
+          <ul class="pricing-features">
+            <li><span class="pf-check">✓</span>사진 10장 / 월</li>
+            <li><span class="pf-check">✓</span>공종·위치·수량·날짜 인식</li>
+            <li><span class="pf-check">✓</span>기본 엑셀 내보내기</li>
+            <li><span class="pf-check muted">–</span><span style="color:#555">사진 증빙 자동 매칭</span></li>
+            <li><span class="pf-check muted">–</span><span style="color:#555">건설 용어 오타 교정</span></li>
+            <li><span class="pf-check muted">–</span><span style="color:#555">다운로드 히스토리</span></li>
+          </ul>
+          <a href="#cta" class="btn-pricing outline" target="_blank" rel="noopener noreferrer">
+            무료로 시작하기 →
+          </a>
+        </div>
+
+        <!-- Pro (인기) -->
+        <div class="pricing-card pro fade-in">
+          <div class="pricing-popular-tag">가장 인기</div>
+          <div class="pricing-plan-name" style="color:#FF6B35;">Pro</div>
+          <div class="pricing-price">₩39,000 <span>/ 월</span></div>
+          <div class="pricing-vat">VAT 별도</div>
+          <div class="pricing-divider" style="background:#2a2020;"></div>
+          <ul class="pricing-features">
+            <li><span class="pf-check">✓</span>사진 무제한 처리</li>
+            <li><span class="pf-check">✓</span>공종·위치·수량·날짜 인식</li>
+            <li><span class="pf-check">✓</span>사진 증빙 자동 매칭</li>
+            <li><span class="pf-check">✓</span>건설 용어 오타 교정</li>
+            <li><span class="pf-check">✓</span>다운로드 히스토리 30일</li>
+            <li><span class="pf-check">✓</span>우선 이메일 지원</li>
+          </ul>
+          <a href="#cta" class="btn-pricing filled" target="_blank" rel="noopener noreferrer">
+            Pro 시작하기 →
+          </a>
+        </div>
+
+        <!-- Enterprise -->
+        <div class="pricing-card fade-in">
+          <div class="pricing-plan-name">Enterprise</div>
+          <div class="pricing-price" style="font-size:1.6rem;">문의</div>
+          <div class="pricing-vat">현장 규모에 맞춰 협의</div>
+          <div class="pricing-divider"></div>
+          <ul class="pricing-features">
+            <li><span class="pf-check">✓</span>Pro 전체 기능 포함</li>
+            <li><span class="pf-check">✓</span>다현장 일괄 처리</li>
+            <li><span class="pf-check">✓</span>커스텀 엑셀 포맷</li>
+            <li><span class="pf-check">✓</span>API 연동</li>
+            <li><span class="pf-check">✓</span>전담 담당자 배정</li>
+            <li><span class="pf-check">✓</span>온보딩 지원</li>
+          </ul>
+          <a href="#cta" class="btn-pricing ghost" target="_blank" rel="noopener noreferrer">
+            도입 문의하기 →
+          </a>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ FAQ ══════════════════════ -->
+  <section id="faq">
+    <div class="container">
+      <h2 class="fade-in">자주 묻는 질문</h2>
+
+      <div class="faq-list fade-in" role="list">
+
+        <div class="faq-item" role="listitem">
+          <button class="faq-question" aria-expanded="false">
+            <span>사진 품질이 안 좋거나 흔들려도 인식이 되나요?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              네. 손떨림, 약간의 역광, 그림자가 있어도 인식합니다. 다만 글자가 완전히 가려지거나 극심하게 흐린 경우는 재촬영을 권장합니다. 실내 조명 아래 일반 스마트폰 카메라면 충분합니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" role="listitem">
+          <button class="faq-question" aria-expanded="false">
+            <span>건설 현장 전문 용어도 정확히 인식하나요?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              AI가 철근, 거푸집, 레미콘, 토공, 콘크리트 타설 등 건설 현장 공종 용어를 학습하고 있습니다. 손글씨 오타나 흘림체도 문맥을 보고 교정합니다. 인식이 어려운 특수 용어는 수동 수정 후 재학습에 반영할 수 있습니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" role="listitem">
+          <button class="faq-question" aria-expanded="false">
+            <span>업로드한 사진 데이터는 안전하게 보관되나요?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              모든 사진과 데이터는 SSL(TLS 1.3)로 암호화 전송되고 국내 데이터센터에 저장됩니다. 사진은 처리 후 원하는 시점에 직접 삭제할 수 있으며, 탈퇴 시 즉시 전량 삭제됩니다. 제3자에게 데이터를 제공하지 않습니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" role="listitem">
+          <button class="faq-question" aria-expanded="false">
+            <span>엑셀 포맷을 우리 회사 양식에 맞게 바꿀 수 있나요?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              Pro 플랜에서는 열 순서·이름을 조정할 수 있습니다. Enterprise 플랜은 기존 사내 양식을 그대로 템플릿으로 등록해 드립니다. 양식 커스텀이 필요하시면 도입 문의로 연락 주세요.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" role="listitem">
+          <button class="faq-question" aria-expanded="false">
+            <span>Free에서 Pro로 업그레이드하면 기존 데이터는 어떻게 되나요?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              업그레이드 즉시 모든 기존 데이터와 처리 히스토리가 유지됩니다. Pro로 전환 후 바로 사진 증빙 매칭과 용어 교정이 적용됩니다. 언제든지 취소할 수 있으며, 취소 후에도 남은 기간은 Pro 기능을 이용할 수 있습니다.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ FINAL CTA ══════════════════════ -->
+  <section id="final-cta">
+    <div class="container">
+      <div class="final-cta-inner fade-in">
+        <span class="final-cta-eyebrow">지금 바로 시작</span>
+        <h2 class="final-cta-headline">
+          오늘 현장 보드판 사진,<br><em>오늘 엑셀로</em> 받아보세요
+        </h2>
+        <p class="final-cta-sub">
+          설치할 것도 없습니다. 사진 3장이면 충분합니다.<br>
+          지금 올리면 3초 뒤 엑셀이 만들어집니다.
+        </p>
+        <div class="final-cta-buttons">
+          <a href="#cta" class="btn-primary-large" target="_blank" rel="noopener noreferrer">
+            지금 무료로 시작하기 →
+          </a>
+          <span class="cta-sub-text">무료 · 설치 5초 · 사진 3장이면 충분합니다</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ FOOTER ══════════════════════ -->
+  <footer id="footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-inner">
+        <div>
+          <div class="footer-brand">보드판 OCR</div>
+          <p class="footer-tagline">보드판 사진 한 장을 엑셀로 — AI 현장 데이터 자동화</p>
+        </div>
+        <div class="footer-contact">
+          <p>문의 · 피드백</p>
+          <p style="margin-top:6px;"><a href="mailto:hello@boardocr.kr">hello@boardocr.kr</a></p>
+        </div>
+      </div>
+      <p class="footer-copy">
+        © 2024 보드판 OCR. All rights reserved.
+      </p>
+    </div>
+  </footer>
+
+  <!-- ═══════════════════ Scripts ═══════════════════ -->
+  <script>
+    (function () {
+      var supportsIO = 'IntersectionObserver' in window;
+
+      /* ── Fade-in ── */
+      var fadeEls = document.querySelectorAll('.fade-in');
+      if (!supportsIO) {
+        fadeEls.forEach(function (el) { el.classList.add('visible'); });
+      } else {
+        var fadeObs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('visible');
+              fadeObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.15 });
+        fadeEls.forEach(function (el) { fadeObs.observe(el); });
+      }
+
+      /* ── CountUp ── */
+      function animateCount(el) {
+        var target = parseInt(el.getAttribute('data-count'), 10);
+        var suffix = el.getAttribute('data-suffix') || '';
+        var duration = 1800;
+        var startTime = null;
+        function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+        function step(timestamp) {
+          if (!startTime) startTime = timestamp;
+          var progress = Math.min((timestamp - startTime) / duration, 1);
+          var value = Math.round(easeOut(progress) * target);
+          el.textContent = value.toLocaleString('ko-KR') + suffix;
+          if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      var countEls = document.querySelectorAll('[data-count]');
+      if (!supportsIO) {
+        countEls.forEach(animateCount);
+      } else {
+        var countObs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              animateCount(entry.target);
+              countObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.4 });
+        countEls.forEach(function (el) { countObs.observe(el); });
+      }
+
+      /* ── FAQ Accordion ── */
+      document.querySelectorAll('.faq-question').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var answer = btn.nextElementSibling;
+          var isOpen = btn.classList.contains('open');
+
+          /* 다른 항목 닫기 */
+          document.querySelectorAll('.faq-question.open').forEach(function (other) {
+            if (other !== btn) {
+              other.classList.remove('open');
+              other.setAttribute('aria-expanded', 'false');
+              other.nextElementSibling.style.maxHeight = null;
+            }
+          });
+
+          if (isOpen) {
+            btn.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            answer.style.maxHeight = null;
+          } else {
+            btn.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            answer.style.maxHeight = answer.scrollHeight + 'px';
+          }
+        });
+      });
+    })();
+  </script>
+
+</body>
+</html>
+<!-- Hero + Pain 완료 -->
